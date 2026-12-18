@@ -339,6 +339,49 @@
             announceControlFocus(moveControl);
             announceControlFocus(resizeControl);
 
+            let isDragging = false;
+            let dragStartX = 0;
+            let dragStartY = 0;
+            let dragStartDialogX = 0;
+            let dragStartDialogY = 0;
+
+            function isInteractiveElement(target) {
+                const interactiveSelectors = "input, button, a, [role='button'], calcite-input, calcite-link, calcite-checkbox";
+                return target.closest(interactiveSelectors);
+            }
+
+            dialog.addEventListener("pointerdown", function (event) {
+                const isHeaderArea = event.target.closest("[slot='header-actions-start']") || 
+                                   event.target.closest("[slot='header-actions-end']");
+                const isBodyArea = event.target.closest("#dialog-content");
+
+                if ((isHeaderArea || isBodyArea) && !isInteractiveElement(event.target)) {
+                    isDragging = true;
+                    dragStartX = event.clientX;
+                    dragStartY = event.clientY;
+                    dragStartDialogX = dialogX;
+                    dragStartDialogY = dialogY;
+                    event.preventDefault();
+                }
+            });
+
+            document.addEventListener("pointermove", function (event) {
+                if (!isDragging) return;
+
+                const deltaX = event.clientX - dragStartX;
+                const deltaY = event.clientY - dragStartY;
+
+                dialogX = dragStartDialogX + deltaX;
+                dialogY = dragStartDialogY + deltaY;
+
+                keepDialogInViewport();
+                updateDialogGeometry();
+            });
+
+            document.addEventListener("pointerup", function () {
+                isDragging = false;
+            });
+
             dialog.addEventListener("pointermove", function (event) {
                 const bounds = moveControl.getBoundingClientRect();
                 const isOverMoveControl =
@@ -347,7 +390,10 @@
                     event.clientY >= bounds.top &&
                     event.clientY <= bounds.bottom;
 
-                dialog.toggleAttribute("data-move-hover", isOverMoveControl);
+                const isOverDialogContent = event.target.closest("#dialog-content");
+                const isOverBody = isOverDialogContent && !isInteractiveElement(event.target);
+
+                dialog.toggleAttribute("data-move-hover", isOverMoveControl || isOverBody);
             });
 
             dialog.addEventListener("pointerleave", function () {
